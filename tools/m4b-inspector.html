@@ -137,6 +137,7 @@
     body.loaded #rawDetails { display: block; }
 
     .panel {
+      min-width: 0;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: linear-gradient(180deg, var(--panel), var(--panel2));
@@ -205,6 +206,53 @@
     .chapnav button { padding: 8px 12px; }
     .chapnav .status { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+    #chapterSource { font-size: 13px; font-weight: 700; }
+    #chapterSource.overlay { color: var(--accent); }
+    #chapterTools {
+      width: 94vw;
+      height: 92dvh;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      color: var(--text);
+    }
+    #chapterTools[open] { display: flex; flex-direction: column; gap: 12px; }
+    #chapterTools::backdrop { background: rgba(0,0,0,0.65); }
+    #chapterTools h2 { margin: 0; font-size: 17px; }
+    .chapnav button { display: inline-flex; align-items: center; gap: 7px; }
+    .chapnav svg {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #closeChapters {
+      margin-left: auto;
+      padding: 9px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+    #closeChapters:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+    #closeChapters svg { width: 22px; height: 22px; }
+    #chapterTools .status { overflow-wrap: anywhere; }
+    #chapterEditor {
+      flex: 1;
+      width: 100%;
+      min-height: 100px;
+      resize: none;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.6 ui-monospace, monospace;
+    }
+    #chapterMessage { white-space: pre-wrap; overflow-wrap: anywhere; }
     .chapwrap { max-height: 480px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
     table.chapters { width: 100%; border-collapse: collapse; font-size: 13px; }
     table.chapters th {
@@ -317,6 +365,51 @@
           <span class="status" id="nowPlaying"></span>
         </div>
         <div class="status" id="playerNote"></div>
+        <div class="chapnav">
+          <button id="editChapters" aria-haspopup="dialog" aria-controls="chapterTools">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4"/></svg>
+            Edit chapters
+          </button>
+          <div id="chapterSource" role="status"></div>
+        </div>
+        <dialog id="chapterTools" aria-labelledby="chapterHeading">
+          <div class="chapnav">
+            <h2 id="chapterHeading">Edit chapters</h2>
+            <button id="closeChapters" aria-label="Close chapter editor" title="Close (Esc)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <div class="chapnav">
+            <button class="primary" id="applyChapters">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+              Apply overlay
+            </button>
+            <button id="importChapters">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h6l3 3h8v3M3 19l4-8h15l-4 8z"/></svg>
+              Load chapter file
+            </button>
+            <input type="file" id="chapterFile" accept=".txt,text/plain" hidden />
+            <button id="copyChapters">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 15a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1"/></svg>
+              Copy
+            </button>
+            <button id="exportChapters">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+              Export .chapters.txt
+            </button>
+            <button id="restoreChapters">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+              Restore embedded
+            </button>
+          </div>
+          <div class="status" role="status">
+            <span id="editorSource"></span>
+            <span id="draftStatus"></span>
+            <span id="chapterMessage"></span>
+          </div>
+          <label class="status" for="chapterEditor">mp4chaps · One chapter per line, e.g. 00:01:23.456 Chapter title</label>
+          <textarea id="chapterEditor" autofocus wrap="off" spellcheck="false"></textarea>
+        </dialog>
         <div class="chapwrap" id="chapWrap"></div>
       </div>
     </div>
@@ -864,6 +957,8 @@
     const btnPrevChap = $("btnPrevChap"), btnNextChap = $("btnNextChap"), nowPlaying = $("nowPlaying");
 
     let mediaUrl = null, coverUrl = null;
+    const chapterTools = $("chapterTools"), editor = $("chapterEditor"), chapterMessage = $("chapterMessage");
+    let book, chapterFilename, appliedText, chapterImport;
     let chapterRows = [], chapterStarts = [], chapterTitles = [], currentChapter = -1;
     let isDrm = false;
 
@@ -954,42 +1049,10 @@
       descBlock.hidden = !desc;
       descBlock.textContent = desc || "";
 
-      // chapters
-      chapWrap.replaceChildren();
-      chapterRows = []; chapterStarts = []; chapterTitles = []; currentChapter = -1;
-      nowPlaying.textContent = "";
-      if (r.chapters && r.chapters.length) {
-        const table = el("table", "chapters");
-        const thead = el("thead");
-        const hr = el("tr");
-        for (const h of ["#", "Title", "Start", "Length"]) hr.appendChild(el("th", null, h));
-        thead.appendChild(hr);
-        table.appendChild(thead);
-        const tbody = el("tbody");
-        r.chapters.forEach((ch, i) => {
-          const tr = el("tr");
-          tr.appendChild(el("td", "num", String(i + 1)));
-          tr.appendChild(el("td", null, ch.title));
-          tr.appendChild(el("td", "time", fmtTime(ch.start)));
-          tr.appendChild(el("td", "time", fmtTime(ch.duration)));
-          tr.addEventListener("click", () => {
-            player.currentTime = ch.start + 0.01;
-            player.play().catch(() => {});
-          });
-          tbody.appendChild(tr);
-          chapterRows.push(tr);
-          chapterStarts.push(ch.start);
-          chapterTitles.push(ch.title);
-        });
-        table.appendChild(tbody);
-        chapWrap.appendChild(table);
-      } else {
-        chapWrap.appendChild(el("div", "empty", "No chapter data found (neither a QuickTime chapter track nor a Nero chpl atom)."));
-      }
-
-      const hasChapters = chapterStarts.length > 0;
-      btnPrevChap.disabled = !hasChapters;
-      btnNextChap.disabled = !hasChapters;
+      book = r;
+      chapterTools.close();
+      chapterFilename = file.name.replace(/\.[^.]+$/, "") + ".chapters.txt";
+      restoreChapters();
 
       // raw tags
       const rawTags = $("rawTags");
@@ -1042,6 +1105,158 @@
       }
     }
 
+    function chapterTime(seconds) {
+      const ms = Math.round(seconds * 1000);
+      const hours = Math.floor(ms / 3600000);
+      const minutes = Math.floor(ms / 60000) % 60;
+      const whole = Math.floor(ms / 1000) % 60;
+      return `${pad2(hours)}:${pad2(minutes)}:${pad2(whole)}.${String(ms % 1000).padStart(3, "0")}`;
+    }
+
+    function chapterText(chapters) {
+      if (!chapters.length) return "";
+      const lines = [];
+      if (book.duration != null) lines.push(`## total-duration: ${chapterTime(book.duration)}`, "##");
+      for (const ch of chapters) lines.push(`${chapterTime(ch.start)} ${ch.title.replace(/[\r\n]+/g, " ")}`);
+      return lines.join("\n") + "\n";
+    }
+
+    function parseChapterText(text) {
+      const chapters = [];
+      const lines = text.split(/\r\n?|\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line || line.startsWith("#")) continue;
+        const match = /^(\d+):([0-5]\d):([0-5]\d)(?:\.(\d{1,3}))?\s+(.+)$/.exec(line);
+        if (!match) throw new Error(`Line ${i + 1}: expected HH:MM:SS.mmm followed by a title.`);
+        const [, hours, minutes, seconds, fraction = "", title] = match;
+        const start = Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds) + Number("0." + fraction);
+        if (!Number.isFinite(start) || (book.duration != null && start >= book.duration)) {
+          throw new Error(`Line ${i + 1}: start must be before the end of the audiobook.`);
+        }
+        const previous = chapters.at(-1);
+        if (previous && start <= previous.start) throw new Error(`Line ${i + 1}: start must be later than the previous chapter.`);
+        if (previous) previous.duration = start - previous.start;
+        chapters.push({ start, title, duration: book.duration == null ? null : book.duration - start });
+      }
+      if (!chapters.length) throw new Error("Enter at least one chapter.");
+      return chapters;
+    }
+
+    function showChapters(chapters, overlay) {
+      chapterImport = null;
+      const source = $("chapterSource");
+      source.classList.toggle("overlay", overlay);
+      source.textContent = overlay ? "Playback overlay · Not embedded in the audiobook"
+        : book.chapterSource ? `Embedded chapters · ${book.chapterSource}` : "No embedded chapters";
+      $("editorSource").textContent = source.textContent;
+      editor.value = appliedText = chapterText(chapters);
+      $("draftStatus").textContent = "";
+      chapterMessage.textContent = "";
+      $("copyChapters").disabled = $("exportChapters").disabled = !chapters.length;
+      chapWrap.replaceChildren();
+      chapterRows = []; chapterStarts = []; chapterTitles = []; currentChapter = -1;
+      nowPlaying.textContent = "";
+      if (chapters.length) {
+        const table = el("table", "chapters");
+        const thead = el("thead");
+        const hr = el("tr");
+        for (const h of ["#", "Title", "Start", "Length"]) hr.appendChild(el("th", null, h));
+        thead.appendChild(hr);
+        table.appendChild(thead);
+        const tbody = el("tbody");
+        chapters.forEach((ch, i) => {
+          const tr = el("tr");
+          tr.appendChild(el("td", "num", String(i + 1)));
+          tr.appendChild(el("td", null, ch.title));
+          tr.appendChild(el("td", "time", chapterTime(ch.start)));
+          tr.appendChild(el("td", "time", chapterTime(ch.duration)));
+          tr.addEventListener("click", () => gotoChapter(i));
+          tbody.appendChild(tr);
+          chapterRows.push(tr);
+          chapterStarts.push(ch.start);
+          chapterTitles.push(ch.title);
+        });
+        table.appendChild(tbody);
+        chapWrap.appendChild(table);
+      } else {
+        chapWrap.appendChild(el("div", "empty", "No chapters. Add chapters in the editor or load a chapter file."));
+      }
+
+      const hasChapters = chapterStarts.length > 0;
+      btnPrevChap.disabled = !hasChapters;
+      btnNextChap.disabled = !hasChapters;
+
+      highlightChapter();
+    }
+
+    function restoreChapters() {
+      showChapters(book.chapters || [], false);
+    }
+
+    $("editChapters").onclick = () => chapterTools.showModal();
+    $("closeChapters").onclick = () => chapterTools.close();
+    editor.oninput = () => {
+      $("draftStatus").textContent = editor.value === appliedText ? "" : " · Unapplied edits";
+      chapterMessage.textContent = "";
+      $("copyChapters").disabled = $("exportChapters").disabled = !editor.value.trim();
+    };
+    $("restoreChapters").onclick = restoreChapters;
+    $("applyChapters").onclick = () => {
+      try {
+        showChapters(parseChapterText(editor.value), true);
+      } catch (err) {
+        chapterMessage.textContent = err.message;
+      }
+    };
+
+    const chapterFile = $("chapterFile");
+    $("importChapters").onclick = () => chapterFile.click();
+    chapterFile.onchange = async () => {
+      const file = chapterFile.files[0];
+      if (!file) return;
+      chapterFile.value = "";
+      chapterImport = file;
+      try {
+        const text = await file.text();
+        if (chapterImport !== file) return;
+        showChapters(parseChapterText(text), true);
+      } catch (err) {
+        if (chapterImport === file) chapterMessage.textContent = `${file.name}: ${err.message}`;
+      }
+    };
+
+    function outputChapters() {
+      try {
+        chapterMessage.textContent = "";
+        return editor.value === appliedText ? appliedText : chapterText(parseChapterText(editor.value));
+      } catch (err) {
+        chapterMessage.textContent = err.message;
+      }
+    }
+
+    $("copyChapters").onclick = async () => {
+      const text = outputChapters();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        chapterMessage.textContent = "Chapters copied.";
+      } catch {
+        editor.select();
+        chapterMessage.textContent = "Copy the selected text using your keyboard.";
+      }
+    };
+
+    $("exportChapters").onclick = () => {
+      const text = outputChapters();
+      if (!text) return;
+      const link = el("a");
+      link.download = chapterFilename;
+      link.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
     // chapter highlight during playback
     function chapterIndexAt(t) {
       let idx = -1;
@@ -1053,7 +1268,7 @@
 
     function gotoChapter(idx) {
       if (idx < 0 || idx >= chapterStarts.length) return;
-      player.currentTime = chapterStarts[idx] + 0.01;
+      player.currentTime = chapterStarts[idx];
       player.play().catch(() => {});
     }
 
@@ -1068,18 +1283,24 @@
       else gotoChapter(Math.max(0, i));
     });
 
-    player.addEventListener("timeupdate", () => {
+    function highlightChapter() {
       if (!chapterStarts.length) return;
       const idx = chapterIndexAt(player.currentTime);
       if (idx === currentChapter) return;
       if (currentChapter >= 0 && chapterRows[currentChapter]) chapterRows[currentChapter].classList.remove("current");
       currentChapter = idx;
+      nowPlaying.textContent = "";
       if (idx >= 0) {
         chapterRows[idx].classList.add("current");
-        chapterRows[idx].scrollIntoView({ block: "nearest" });
+        const row = chapterRows[idx].getBoundingClientRect();
+        const bounds = chapWrap.getBoundingClientRect();
+        const top = bounds.top + chapWrap.querySelector("thead").offsetHeight;
+        if (row.top < top) chapWrap.scrollTop += row.top - top;
+        else if (row.bottom > bounds.bottom) chapWrap.scrollTop += row.bottom - bounds.bottom;
         nowPlaying.textContent = `Now: ${idx + 1}. ${chapterTitles[idx] || ""}`;
       }
-    });
+    }
+    player.addEventListener("timeupdate", highlightChapter);
 
     const MEDIA_ERR_NAMES = {
       1: "MEDIA_ERR_ABORTED — playback was aborted",
@@ -1112,13 +1333,13 @@
       try {
         const t0 = performance.now();
         const result = await parseM4b(file);
-        render(result, file);
         if (mediaUrl) URL.revokeObjectURL(mediaUrl);
         // Safari may leave .m4b File.type empty and reject the resulting blob URL.
         // Set the playback MIME type without reading or modifying the file's bytes.
         mediaUrl = URL.createObjectURL(file.slice(0, file.size, "audio/mp4"));
         player.src = mediaUrl;
         document.body.classList.add("loaded");
+        render(result, file);
         setStatus(`${file.name} — ${fmtBytes(file.size)}, parsed in ${Math.round(performance.now() - t0)} ms`);
       } catch (err) {
         setStatus("");
