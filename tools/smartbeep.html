@@ -1,0 +1,1664 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>SmartBeep Decoder</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eff1f5;
+        --surface: #fff;
+        --surface2: #e6e9ef;
+        --border: #ccd0da;
+        --text: #4c4f69;
+        --muted: #5c5f77;
+        --blue: #1e66f5;
+        --warn: #9c4b0d;
+        --red: #d20f39;
+        --accent: #8839ef;
+        --on-accent: #fff;
+        --grid: #bcc0cc;
+        --signal: #1e66f5;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      :root[data-theme="frappe"] {
+        color-scheme: dark;
+        --bg: #303446;
+        --surface: #414559;
+        --surface2: #292c3c;
+        --border: #51576d;
+        --text: #c6d0f5;
+        --muted: #b5bfe2;
+        --blue: #8caaee;
+        --warn: #ef9f76;
+        --red: #e78284;
+        --accent: #ca9ee6;
+        --on-accent: #232634;
+        --grid: #51576d;
+        --signal: #81c8be;
+      }
+      :root[data-theme="macchiato"] {
+        color-scheme: dark;
+        --bg: #24273a;
+        --surface: #363a4f;
+        --surface2: #1e2030;
+        --border: #494d64;
+        --text: #cad3f5;
+        --muted: #b8c0e0;
+        --blue: #8aadf4;
+        --warn: #f5a97f;
+        --red: #ed8796;
+        --accent: #c6a0f6;
+        --on-accent: #181926;
+        --grid: #494d64;
+        --signal: #8bd5ca;
+      }
+      :root[data-theme="mocha"] {
+        color-scheme: dark;
+        --bg: #1e1e2e;
+        --surface: #252536;
+        --surface2: #181825;
+        --border: #45475a;
+        --text: #cdd6f4;
+        --muted: #bac2de;
+        --blue: #89b4fa;
+        --warn: #fab387;
+        --red: #f38ba8;
+        --accent: #cba6f7;
+        --on-accent: #1e1e2e;
+        --grid: #45475a;
+        --signal: #94e2d5;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+      }
+      main {
+        max-width: 780px;
+        padding: 38px 24px 44px;
+        margin: auto;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 32px;
+      }
+      #theme {
+        margin-left: auto;
+        padding: 8px;
+        min-height: 44px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+      }
+      .mark {
+        width: 45px;
+        height: 45px;
+        flex: none;
+        border: 1px solid var(--border);
+        border-radius: 13px;
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        display: grid;
+        place-items: center;
+        color: var(--accent);
+      }
+      h1 {
+        font-size: clamp(25px, 5vw, 36px);
+        letter-spacing: -0.045em;
+        line-height: 1.04;
+        margin: 0;
+        font-weight: 690;
+      }
+      header p {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 7px 0 0;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 22px;
+        margin-bottom: 16px;
+        box-shadow: 0 12px 30px #0001;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      h2 {
+        font-size: 17px;
+        font-weight: 650;
+        margin: 0;
+      }
+      p {
+        line-height: 1.55;
+      }
+      .status {
+        font-size: 14px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .status:before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      .status[data-active="true"]:before {
+        background: var(--signal);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 15%, transparent);
+      }
+      .controls {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 18px;
+        flex-wrap: wrap;
+      }
+      button,
+      .file {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface2);
+        color: var(--text);
+        min-height: 48px;
+        padding: 12px 18px;
+        font: inherit;
+        font-weight: 640;
+        cursor: pointer;
+        text-decoration: none;
+        transition:
+          background 0.15s,
+          transform 0.15s;
+      }
+      button:active,
+      .file:active {
+        transform: translateY(1px);
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--on-accent);
+        border-color: transparent;
+        flex: 1;
+        min-width: 170px;
+      }
+      button:hover,
+      .file:hover {
+        border-color: var(--accent);
+        filter: brightness(0.96);
+      }
+      button:focus-visible,
+      .file:focus-within,
+      a:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 3px;
+      }
+      button:disabled,
+      .file:has(input:disabled) {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .file {
+        flex: 1;
+        position: relative;
+        min-width: 155px;
+      }
+      .file input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        cursor: pointer;
+      }
+      .hint {
+        font-size: 14px;
+        color: var(--muted);
+        margin: 11px 0 0;
+      }
+      .scope {
+        position: relative;
+        margin: 18px 0 0;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 11px;
+        overflow: hidden;
+        padding: 0 6px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 174px;
+      }
+      .scope-note {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 8px 11px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .scope-note span:last-child {
+        font-family: ui-monospace, monospace;
+      }
+      .result {
+        min-height: 154px;
+      }
+      .empty {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin-top: 18px;
+      }
+      .empty-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--surface2);
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+      .empty strong {
+        font-size: 17px;
+      }
+      .empty p {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 6px 0 0;
+      }
+      .code {
+        font:
+          650 clamp(42px, 10vw, 62px)/1 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+        letter-spacing: -0.06em;
+        color: var(--blue);
+        margin: 15px 0 10px;
+      }
+      .result.invalid .code {
+        color: var(--warn);
+      }
+      .result-title {
+        font-size: 21px;
+        font-weight: 650;
+        margin: 0;
+      }
+      .result-body {
+        font-size: 15px;
+        color: var(--muted);
+        margin: 10px 0;
+        max-width: 580px;
+      }
+      .validation {
+        color: var(--blue);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .invalid .validation {
+        color: var(--warn);
+      }
+      .tone-grid {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 5px;
+        margin: 17px 0 10px;
+      }
+      .tone {
+        background: var(--surface2);
+        text-align: center;
+        border-radius: 8px;
+        padding: 10px 3px;
+        border: 1px solid var(--border);
+        min-width: 0;
+      }
+      .tone.payload {
+        border-color: var(--blue);
+        background: color-mix(in srgb, var(--blue) 9%, transparent);
+      }
+      .tone strong {
+        display: block;
+        font:
+          600 16px ui-monospace,
+          monospace;
+      }
+      .tone span {
+        display: block;
+        font:
+          12px ui-monospace,
+          monospace;
+        color: var(--muted);
+        white-space: nowrap;
+        margin-top: 5px;
+      }
+      .tone small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .source {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      a {
+        color: var(--blue);
+        text-underline-offset: 3px;
+      }
+      footer {
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--muted);
+        margin-top: 22px;
+      }
+      footer p {
+        margin: 5px 0;
+      }
+      .error {
+        font-size: 14px;
+        color: var(--red);
+        margin: 10px 0 0;
+      }
+      .hide {
+        display: none !important;
+      }
+      .subtle {
+        background: none;
+        font-size: 13px;
+        padding: 5px 9px;
+        min-height: 44px;
+      }
+      @media (max-width: 600px) {
+        main {
+          padding: 24px 12px 28px;
+        }
+        .controls {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .controls button.primary,
+        .controls .file {
+          flex: auto;
+        }
+        .mark {
+          width: 38px;
+          height: 38px;
+        }
+        header {
+          gap: 10px;
+          margin-bottom: 22px;
+          display: grid;
+          grid-template-columns: auto 1fr;
+        }
+        #theme {
+          grid-column: 2;
+          margin-left: 0;
+          justify-self: start;
+        }
+        h1 {
+          font-size: clamp(21px, 6.6vw, 28px);
+        }
+        .card {
+          padding: 14px;
+        }
+        .tone-grid {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .code {
+          font-size: 48px;
+        }
+        canvas {
+          height: 150px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="mark">
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M2 12h3l3-7 4 14 4-11 3 4h3" />
+          </svg>
+        </div>
+        <div>
+          <h1>SmartBeep Decoder</h1>
+          <p class="description">
+            Decode ThinkPad diagnostic tones from a microphone or audio file.
+          </p>
+        </div>
+        <select id="theme" aria-label="Theme">
+          <option value="system">System</option>
+          <option value="latte">Latte</option>
+          <option value="frappe">Frappé</option>
+          <option value="macchiato">Macchiato</option>
+          <option value="mocha">Mocha</option>
+        </select>
+      </header>
+      <section class="card">
+        <div class="bar">
+          <h2>Audio input</h2>
+          <span class="status" id="status" role="status">Ready</span>
+        </div>
+        <div class="controls">
+          <button type="button" class="primary" id="listen">
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <rect x="9" y="3" width="6" height="12" rx="3" />
+              <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" /></svg
+            ><span id="listenLabel">Start listening</span></button
+          ><label class="file"
+            ><svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" /></svg
+            >Open audio file<input
+              aria-label="Open audio file"
+              type="file"
+              id="file"
+              accept="audio/*,video/*,.m4a,.mp4,.wav,.mp3"
+          /></label>
+        </div>
+        <button
+          class="subtle hide"
+          id="saveCapture"
+          type="button"
+          style="margin-top: 12px"
+        >
+          Save microphone recording (WAV)
+        </button>
+        <p class="hint">
+          Place this device near your ThinkPad, start listening, then press
+          <b>Fn</b> on the laptop to repeat its diagnostic tones.
+        </p>
+        <p class="error hide" id="error" role="alert"></p>
+        <div class="scope">
+          <canvas
+            id="scope"
+            role="img"
+            aria-label="Timeline of detected tone frequencies"
+          ></canvas>
+          <div class="scope-note">
+            <span>Detected tones · Hz</span><span id="freq">No signal</span>
+          </div>
+        </div>
+      </section>
+      <section class="card result" id="result" aria-live="polite">
+        <div class="bar">
+          <h2>Diagnostic result</h2>
+          <button class="subtle hide" id="clear" type="button">Clear</button>
+        </div>
+        <div id="empty" class="empty">
+          <div class="empty-icon">
+            <svg
+              viewBox="0 0 24 24"
+              width="23"
+              height="23"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            >
+              <path d="M4 6h16M4 12h9M4 18h6" />
+              <circle cx="18" cy="15" r="3" />
+              <path d="m20 17 2 2" />
+            </svg>
+          </div>
+          <div>
+            <strong id="emptyTitle">Waiting for a SmartBeep signal</strong>
+            <p id="emptyText">
+              The error code and checksum appear here after a complete sequence
+              is detected.
+            </p>
+          </div>
+        </div>
+        <div id="decoded" class="hide">
+          <div class="bar">
+            <div id="code" class="code"></div>
+            <span class="validation" id="validation"></span>
+          </div>
+          <p class="result-title" id="diagnosis"></p>
+          <p class="result-body" id="advice"></p>
+          <div class="tone-grid" id="tones"></div>
+          <p class="hint" id="details"></p>
+          <p class="source">
+            <a
+              href="https://download.lenovo.com/pccbbs/mobiles_pdf/l390_l390yoga_hmm_en.pdf#page=45"
+              target="_blank"
+              rel="noopener"
+              >L390 Yoga service manual</a
+            >
+            ·
+            <button class="subtle" id="copy" type="button">Copy result</button>
+          </p>
+        </div>
+      </section>
+      <footer>
+        <p>
+          Audio is analysed locally in your browser. Nothing is uploaded. You
+          can optionally save the last 30 seconds of microphone audio as a WAV
+          file for troubleshooting.
+        </p>
+        <p>
+          Unofficial decoder for ThinkPad 8-tone SmartBeep messages. Other
+          audible beep patterns and ThinkStation protocols are not supported.
+          <a
+            href="https://nerology.substack.com/p/my-broken-thinkpad-plays-music-upon"
+            target="_blank"
+            rel="noopener"
+            >Protocol reference</a
+          >
+          ·
+          <a
+            href="https://support.lenovo.com/us/en/solutions/ht503578"
+            target="_blank"
+            rel="noopener"
+            >Lenovo SmartBeep documentation</a
+          >
+        </p>
+      </footer>
+    </main>
+    <script>
+      /* ThinkPad personal-computer SmartBeep decoder. Not the ThinkStation protocol. */
+      const centers = [
+        800, 850, 900, 960, 1010, 1070, 1140, 1200, 1270, 1350, 1430, 1520,
+        1600, 1700, 1800, 1910, 2050,
+      ];
+      const bounds = [
+        [774, 826],
+        [825, 876],
+        [875, 926],
+        [934, 986],
+        [984, 1036],
+        [1044, 1096],
+        [1114, 1166],
+        [1169, 1231],
+        [1234, 1306],
+        [1314, 1386],
+        [1389, 1476],
+        [1479, 1556],
+        [1555, 1651],
+        [1650, 1746],
+        [1745, 1860],
+        [1859, 1975],
+        [1975, 2125],
+      ];
+      const symbol = (f) => {
+        let n = -1,
+          d = Infinity;
+        for (let i = 0; i < bounds.length; i++)
+          if (
+            f >= bounds[i][0] &&
+            f <= bounds[i][1] &&
+            Math.abs(f - centers[i]) < d
+          ) {
+            n = i;
+            d = Math.abs(f - centers[i]);
+          }
+        return n;
+      };
+      const label = (n) =>
+        n === 16 ? "START" : n >= 0 ? n.toString(16).toUpperCase() : "";
+      const ERRORS = {
+        "0001": [
+          "Platform reset error",
+          "Disconnect AC power, use the emergency-reset hole if present, wait a minute, then reconnect AC and restart. If it persists, consult Lenovo service.",
+        ],
+        "0002": [
+          "Internal bus error",
+          "Contact Lenovo service to investigate the system board.",
+        ],
+        "0281": [
+          "Embedded controller error",
+          "Contact Lenovo service to investigate the system board.",
+        ],
+        "0282": [
+          "Memory module error",
+          "Check the memory modules or seek service.",
+        ],
+        "0283": [
+          "PCI resource error",
+          "Seek service to investigate PCIe devices and the system board.",
+        ],
+        "0284": [
+          "BIOS validation-related error",
+          "Seek Lenovo service. The system board or BIOS may require attention.",
+        ],
+        "0285": [
+          "TPM initialization-related error",
+          "Seek Lenovo service for the TPM and system board.",
+        ],
+        "0286": [
+          "Integrated graphics error",
+          "Seek Lenovo service for the system board.",
+        ],
+        "0287": [
+          "Discrete graphics error",
+          "Seek service to investigate the graphics hardware.",
+        ],
+        "0288": [
+          "Display error",
+          "Seek service to check the display cable and system board.",
+        ],
+      };
+      class FFT {
+        constructor(rate) {
+          this.n = 2 ** Math.round(Math.log2(rate * 0.075));
+          this.rate = rate;
+          const n = this.n;
+          this.r = new Float64Array(n);
+          this.i = new Float64Array(n);
+          this.rev = new Uint32Array(n);
+          this.win = new Float64Array(n);
+          this.cos = new Float64Array(n / 2);
+          this.sin = new Float64Array(n / 2);
+          for (let k = 0; k < n; k++) {
+            let v = k,
+              z = 0;
+            for (let j = 1; j < n; j *= 2) {
+              z = (z << 1) | (v & 1);
+              v >>= 1;
+            }
+            this.rev[k] = z;
+            this.win[k] = 0.5 - 0.5 * Math.cos((2 * Math.PI * k) / (n - 1));
+          }
+          for (let k = 0; k < n / 2; k++) {
+            this.cos[k] = Math.cos((-2 * Math.PI * k) / n);
+            this.sin[k] = Math.sin((-2 * Math.PI * k) / n);
+          }
+        }
+        measure(x, offset, time) {
+          const { n, r, i, rev, win, cos, sin, rate } = this;
+          let rms = 0;
+          for (let k = 0; k < n; k++) {
+            const a = x[offset + k] || 0;
+            r[rev[k]] = a * win[k];
+            i[rev[k]] = 0;
+            rms += a * a;
+          }
+          for (let size = 2; size <= n; size *= 2) {
+            let h = size / 2,
+              step = n / size;
+            for (let a = 0; a < n; a += size)
+              for (let k = 0; k < h; k++) {
+                let j = a + k,
+                  b = j + h,
+                  c = k * step,
+                  u = r[b] * cos[c] - i[b] * sin[c],
+                  v = r[b] * sin[c] + i[b] * cos[c];
+                r[b] = r[j] - u;
+                i[b] = i[j] - v;
+                r[j] += u;
+                i[j] += v;
+              }
+          }
+          const lo = Math.ceil((690 * n) / rate),
+            hi = Math.floor((2370 * n) / rate);
+          const power = (k) => r[k] ** 2 + i[k] ** 2;
+          let peak = lo,
+            max = 0;
+          const spec = [];
+          for (let k = lo; k <= hi; k++) {
+            const p = power(k);
+            if (p > max) {
+              max = p;
+              peak = k;
+            }
+            spec.push(p);
+          }
+          spec.sort((a, b) => a - b);
+          const noise = spec[Math.floor(spec.length * 0.65)] || 1e-14;
+          const a = Math.log(power(peak - 1) + 1e-20),
+            b = Math.log(max + 1e-20),
+            c = Math.log(power(peak + 1) + 1e-20);
+          const d = a - 2 * b + c;
+          const f =
+            ((peak +
+              (d ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / d)) : 0)) *
+              rate) /
+            n;
+          const db = 10 * Math.log10((max + 1e-20) / noise),
+            level = 20 * Math.log10(Math.sqrt(rms / n) + 1e-10);
+          let marker = 0,
+            markerBin = 0;
+          for (
+            let k = Math.ceil((1800 * n) / rate);
+            k <= Math.floor((2370 * n) / rate);
+            k++
+          ) {
+            const p = power(k);
+            if (p > marker) {
+              marker = p;
+              markerBin = k;
+            }
+          }
+          const markerNoise = Array.from(
+            {
+              length:
+                Math.floor((2500 * n) / rate) -
+                Math.ceil((1750 * n) / rate) +
+                1,
+            },
+            (_, j) => power(j + Math.ceil((1750 * n) / rate)),
+          ).sort((a, b) => a - b);
+          const markerDb =
+            10 *
+            Math.log10(
+              (marker + 1e-20) /
+                (markerNoise[Math.floor(markerNoise.length * 0.5)] + 1e-20),
+            );
+          return {
+            t: time,
+            f,
+            n: db >= 10 && level > -82 ? symbol(f) : -1,
+            db,
+            level,
+            marker:
+              markerDb >= 12 &&
+              marker > max * 0.035 &&
+              level > -90 &&
+              (markerBin * rate) / n >= 1975 &&
+              (markerBin * rate) / n <= 2125
+                ? (markerBin * rate) / n
+                : null,
+            high:
+              markerDb >= 12 && marker > max * 0.035 && level > -94
+                ? (markerBin * rate) / n
+                : null,
+          };
+        }
+      }
+      class Analyzer {
+        constructor(rate) {
+          this.fft = new FFT(rate);
+          this.rate = rate;
+          this.hop = Math.round(rate * 0.015);
+          this.pending = new Float32Array(0);
+          this.offset = 0;
+          this.frames = [];
+        }
+        push(arr) {
+          const buf = new Float32Array(this.pending.length + arr.length);
+          buf.set(this.pending);
+          buf.set(arr, this.pending.length);
+          let at = 0;
+          const win = this.fft.n;
+          while (at + win <= buf.length) {
+            this.frames.push(
+              this.fft.measure(
+                buf,
+                at,
+                (this.offset + at + win / 2) / this.rate,
+              ),
+            );
+            at += this.hop;
+          }
+          this.pending = buf.slice(at);
+          this.offset += at;
+          const latest = this.frames.at(-1)?.t ?? 0;
+          this.frames = this.frames.filter((f) => f.t >= latest - 12);
+        }
+        result(final = false) {
+          return decode(this.frames, final);
+        }
+      }
+      function groups(frames, n) {
+        const out = [];
+        let current = null;
+        for (const f of frames) {
+          if (f.n !== n) continue;
+          if (current && f.t - current.end <= 0.065) {
+            current.end = f.t;
+            current.count++;
+          } else {
+            current = { start: f.t, end: f.t, count: 1 };
+            out.push(current);
+          }
+        }
+        return out.filter((x) => x.count >= 3);
+      }
+      function slot(frames, center, period, startTime, hop, marker = false) {
+        const w = period * 0.25;
+        const from = Math.max(0, Math.ceil((center - w - startTime) / hop));
+        const to = Math.min(
+          frames.length - 1,
+          Math.floor((center + w - startTime) / hop),
+        );
+        const counts = new Map();
+        for (let i = from; i <= to; i++) {
+          const f = frames[i];
+          if (!f) continue;
+          const n = marker
+            ? f.n === 16 || (f.marker !== null && f.marker !== undefined)
+              ? 16
+              : -1
+            : f.n;
+          if (n < 0 || (!marker && n === 16)) continue;
+          const prev = counts.get(n) || [];
+          prev.push(marker ? (f.n === 16 ? f.f : f.marker) : f.f);
+          counts.set(n, prev);
+        }
+        const ranked = [...counts.entries()].sort(
+          (a, b) => b[1].length - a[1].length,
+        );
+        const best = ranked[0];
+        const count = best?.[1].length || 0,
+          second = ranked[1]?.[1].length || 0;
+        const expected = Math.max(1, Math.round((2 * w) / hop));
+        const support = Math.min(1, count / expected);
+        // One frame may be a genuine short tone, but is not enough to verify a symbol.
+        const strong =
+          count >= Math.max(3, Math.ceil(expected * 0.42)) &&
+          count >= second + 2;
+        const weak = count >= 1 && count > second;
+        const sorted = (best?.[1] || []).sort((a, b) => a - b);
+        return {
+          n: weak ? best[0] : -1,
+          f: weak ? sorted[sorted.length >> 1] : null,
+          strong,
+          support,
+          t: center,
+          count,
+        };
+      }
+      function decodeAtScale(frames) {
+        if (frames.length < 20) return null;
+        const hop = frames[1].t - frames[0].t,
+          first = frames[0].t,
+          last = frames.at(-1).t;
+        const zeroes = groups(frames, 0),
+          ones = groups(frames, 1),
+          markers = groups(frames, 16);
+        const payloadRuns = Array.from({ length: 16 }, (_, n) =>
+          groups(frames, n).map((x) => ({ ...x, n })),
+        )
+          .flat()
+          .sort((a, b) => a.start - b.start);
+        let best = null;
+        const alternatives = new Map();
+        for (const zero of zeroes) {
+          if (last - zero.start > 5) continue;
+          for (const one of ones) {
+            const estimate1 = one.start - zero.start;
+            if (
+              estimate1 < 0.13 ||
+              estimate1 > 0.34 ||
+              one.start - zero.end > 0.13
+            )
+              continue;
+            const third = payloadRuns.find(
+              (x) =>
+                x.n !== 1 &&
+                x.start > one.start + 0.13 &&
+                x.start < one.start + 0.34 &&
+                x.start - one.end < 0.13,
+            );
+            const mark = markers
+              .filter(
+                (x) =>
+                  zero.start - x.start > 0.13 &&
+                  zero.start - x.start < 0.34 &&
+                  zero.start - x.end < 0.13,
+              )
+              .at(-1);
+            const points = [
+              [0, zero.start],
+              [1, one.start],
+            ];
+            if (third) points.push([2, third.start]);
+            if (mark) points.push([-1, mark.start]);
+            const meanX = points.reduce((a, p) => a + p[0], 0) / points.length,
+              meanT = points.reduce((a, p) => a + p[1], 0) / points.length;
+            const estimated =
+              points.reduce((a, p) => a + (p[0] - meanX) * (p[1] - meanT), 0) /
+              points.reduce((a, p) => a + (p[0] - meanX) ** 2, 0);
+            if (estimated < 0.16 || estimated > 0.3) continue;
+            // Anchor on the 0 / 1 header as well as the optional high-frequency start.
+            // Acoustic transmission often attenuates the latter.
+            for (
+              let period = estimated - 0.019;
+              period <= estimated + 0.019;
+              period += 0.003
+            ) {
+              if (period < 0.15 || period > 0.31) continue;
+              for (let shift = -0.025; shift <= 0.025; shift += 0.005) {
+                const onset = meanT - meanX * period + shift;
+                if (last < onset + period * 6.35) continue;
+                const slots = Array.from({ length: 8 }, (_, k) =>
+                  slot(
+                    frames,
+                    onset + (k - 0.5) * period,
+                    period,
+                    first,
+                    hop,
+                    k === 0,
+                  ),
+                );
+                if (
+                  slots[1].n !== 0 ||
+                  slots[2].n !== 1 ||
+                  !slots[1].strong ||
+                  !slots[2].strong
+                )
+                  continue;
+                if (slots.slice(3, 7).some((s) => !s.strong || s.n > 15))
+                  continue;
+                const ns = slots.map((s) => s.n);
+                const checksum = ns.slice(1, 7).reduce((a, b) => a + b, 0) % 16,
+                  received = ns[7];
+                const code = ns.slice(3, 7).map(label).join("");
+                const startSeen = slots[0].strong,
+                  checkSeen = slots[7].strong && received >= 0;
+                const matches = received === checksum,
+                  valid = checkSeen && matches;
+                const score =
+                  slots.slice(1).reduce((a, b) => a + b.support, 0) +
+                  0.7 * slots[0].support -
+                  Math.abs(period - estimated) * 28 -
+                  Math.abs(shift) * 10 +
+                  (checkSeen ? 0.1 : 0);
+                const candidate = {
+                  code,
+                  checksum,
+                  received,
+                  valid,
+                  startSeen,
+                  checkSeen,
+                  weakCheck: !checkSeen && received >= 0,
+                  slots,
+                  period,
+                  score,
+                  start: onset - period,
+                };
+                const key = code + ":" + received;
+                if (
+                  !alternatives.has(key) ||
+                  score > alternatives.get(key).score
+                )
+                  alternatives.set(key, candidate);
+                if (!best || score > best.score) best = candidate;
+              }
+            }
+          }
+        }
+        if (best) {
+          const runner = [...alternatives.values()]
+            .filter(
+              (c) =>
+                c.code !== best.code && Math.abs(c.start - best.start) < 0.35,
+            )
+            .sort((a, b) => b.score - a.score)[0];
+          if (runner && runner.score > best.score - 0.12) {
+            best.valid = false;
+            best.ambiguous = true;
+          }
+        }
+        return best;
+      }
+      // The mandatory 0,1 header identifies the tuning reference. Some browser or
+      // playback pipelines shift the entire scale. Recover it from measured tones
+      // instead of treating a semitone-sized shift as a change of error code.
+      function rawRuns(frames) {
+        const out = [];
+        let current = null;
+        for (const frame of frames) {
+          if (
+            frame.db < 15 ||
+            frame.level < -94 ||
+            frame.f < 680 ||
+            frame.f > 2370
+          )
+            continue;
+          if (
+            current &&
+            frame.t - current.end < 0.075 &&
+            Math.abs(frame.f / current.f - 1) < 0.018
+          ) {
+            current.f =
+              (current.f * current.count + frame.f) / (current.count + 1);
+            current.count++;
+            current.end = frame.t;
+          } else {
+            current = { f: frame.f, start: frame.t, end: frame.t, count: 1 };
+            out.push(current);
+          }
+        }
+        return out.filter((x) => x.count >= 4);
+      }
+      function decode(frames, final = false) {
+        if (frames.length < 20) return null;
+        const raw = rawRuns(frames),
+          scales = [1];
+        for (let i = 0; i < raw.length; i++) {
+          const a = raw[i];
+          if (a.f < 680 || a.f > 915) continue;
+          for (const b of raw.slice(i + 1, i + 4)) {
+            if (
+              b.start - a.start < 0.13 ||
+              b.start - a.start > 0.34 ||
+              b.start - a.end > 0.13
+            )
+              continue;
+            if (Math.abs(b.f / a.f - 850 / 800) > 0.022) continue;
+            const scale = (a.f / 800 + b.f / 850) / 2;
+            if (scale < 0.86 || scale > 1.14) continue;
+            if (!scales.some((s) => Math.abs(s - scale) < 0.006))
+              scales.push(scale);
+          }
+        }
+        // Prefer tuning supported by the start marker and checksum; otherwise
+        // select the best independently observed data sequence.
+        let best = null,
+          rank = -Infinity;
+        for (const scale of scales.slice(0, 12)) {
+          const normalized = frames.map((f) => {
+            const hz = f.f / scale;
+            const h = f.high != null ? f.high / scale : null;
+            const marker = h != null && h >= 1975 && h <= 2125 ? f.high : null;
+            const n = f.db >= 10 && f.level > -82 ? symbol(hz) : -1;
+            const strongStart =
+              f.db >= 18 && f.level > -94 && hz >= 1975 && hz <= 2125;
+            return { ...f, n: strongStart ? 16 : n, marker };
+          });
+          const candidate = decodeAtScale(normalized);
+          if (!candidate) continue;
+          candidate.scale = scale;
+          // Do not accept a checksum that is merely a still-sounding data tone.
+          // Wait until the sound has finished during live capture. A file's end
+          // also provides a known boundary.
+          const expectedEnd = candidate.start + 8 * candidate.period;
+          const tail = normalized.filter(
+            (f) => f.t > normalized.at(-1).t - 0.075,
+          );
+          const quiet =
+            tail.length >= 4 &&
+            tail.filter((f) => f.n < 0).length >= tail.length - 1;
+          candidate.finished =
+            final || (normalized.at(-1).t >= expectedEnd + 0.045 && quiet);
+          candidate.match = candidate.valid;
+          if (!candidate.finished) candidate.valid = false;
+          // A real start marker is independent evidence for the calibration, and
+          // checksum matches should take precedence over incomplete messages.
+          const score =
+            candidate.score +
+            (candidate.startSeen ? 1.8 : 0) +
+            (candidate.match ? 2 : 0) -
+            (Math.abs(scale - 1) < 0.007 ? 0 : 0.15);
+          if (score > rank) {
+            rank = score;
+            best = candidate;
+          }
+        }
+        return best;
+      }
+
+      const $ = (id) => document.getElementById(id);
+      let stream,
+        context,
+        source,
+        processor,
+        muted,
+        active = false,
+        busy = false,
+        analyzer = null,
+        lastResult = null,
+        frames = [],
+        lastUpdate = 0,
+        run = 0;
+      let capture = [],
+        captureSize = 0,
+        captureRate = 0;
+      function appendCapture(x) {
+        if (!captureRate) return;
+        const copy = new Float32Array(x);
+        capture.push(copy);
+        captureSize += copy.length;
+        while (captureSize - capture[0].length > captureRate * 30) {
+          captureSize -= capture.shift().length;
+        }
+        $("saveCapture").classList.remove("hide");
+      }
+      function clearCapture() {
+        capture = [];
+        captureSize = 0;
+        captureRate = 0;
+        $("saveCapture").classList.add("hide");
+      }
+      const canvas = $("scope"),
+        ctx = canvas.getContext("2d");
+      function status(msg, on = false) {
+        $("status").textContent = msg;
+        $("status").dataset.active = on ? "true" : "false";
+      }
+      function error(msg) {
+        $("error").textContent = msg;
+        $("error").classList.toggle("hide", !msg);
+      }
+      function reset() {
+        clearCapture();
+        lastResult = null;
+        frames = [];
+        analyzer = null;
+        $("decoded").classList.add("hide");
+        $("empty").classList.remove("hide");
+        $("result").classList.remove("invalid");
+        $("clear").classList.add("hide");
+        $("emptyTitle").textContent = "Waiting for a SmartBeep signal";
+        $("emptyText").textContent =
+          "The error code and checksum appear here after a complete sequence is detected.";
+        draw();
+      }
+      function controls() {
+        $("clear").disabled = busy;
+        const bl = $("listenLabel");
+        bl.textContent = active ? "Stop listening" : "Start listening";
+        $("listen").disabled = busy;
+        $("file").disabled = busy || active;
+      }
+      function draw() {
+        const bounds = canvas.getBoundingClientRect(),
+          dpr = devicePixelRatio || 1,
+          w = bounds.width,
+          h = bounds.height;
+        if (w < 1 || h < 1) return;
+        if (
+          canvas.width !== Math.round(w * dpr) ||
+          canvas.height !== Math.round(h * dpr)
+        ) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const palette = getComputedStyle(canvas);
+        const l = 41,
+          r = 16,
+          t = 13,
+          b = h - 19,
+          end = frames.at(-1)?.t ?? 0,
+          span = 4,
+          start = Math.max(0, end - span),
+          p = (x) => l + ((x - start) / span) * (w - l - r),
+          y = (f) => b - ((f - 650) / (2400 - 650)) * (b - t);
+        ctx.font = "11px ui-monospace,monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (const f of [800, 1200, 1600, 2000]) {
+          ctx.strokeStyle = palette.getPropertyValue("--grid");
+          ctx.beginPath();
+          ctx.moveTo(l, y(f));
+          ctx.lineTo(w - r, y(f));
+          ctx.stroke();
+          ctx.fillStyle = palette.getPropertyValue("--muted");
+          ctx.fillText(f, l - 6, y(f));
+        }
+        for (let k = 0; k <= 4; k++) {
+          const x = p(start + k);
+          ctx.strokeStyle = palette.getPropertyValue("--grid");
+          ctx.beginPath();
+          ctx.moveTo(x, t);
+          ctx.lineTo(x, b);
+          ctx.stroke();
+          ctx.fillStyle = palette.getPropertyValue("--muted");
+          ctx.textAlign = "center";
+          ctx.fillText(k + "s", x, b + 12);
+        }
+        for (const f of frames) {
+          if (f.t < start) continue;
+          ctx.globalAlpha = Math.min(1, 0.7 + (f.db - 10) / 20);
+          if (f.n >= 0) {
+            ctx.fillStyle =
+              f.n === 16
+                ? palette.getPropertyValue("--warn")
+                : palette.getPropertyValue("--signal");
+            ctx.fillRect(
+              p(f.t) - 1,
+              y(f.f) - 1.5,
+              Math.max(2, ((w - l - r) * 0.015) / span),
+              3,
+            );
+          }
+          if (f.high && f.n !== 16 && f.high >= 1800 && f.high <= 2350) {
+            ctx.fillStyle = palette.getPropertyValue("--warn");
+            ctx.fillRect(p(f.t) - 1, y(f.high) - 1.5, 2, 3);
+          }
+        }
+        ctx.globalAlpha = 1;
+        const latest = frames.at(-1);
+        $("freq").textContent =
+          latest?.n >= 0 ? Math.round(latest.f) + " Hz" : "No signal";
+      }
+      const theme = $("theme");
+      const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+      function applyTheme() {
+        document.documentElement.dataset.theme =
+          theme.value === "system"
+            ? systemTheme.matches
+              ? "mocha"
+              : "latte"
+            : theme.value;
+        draw();
+      }
+      try {
+        const saved = localStorage.getItem("smartbeep-theme");
+        if (Array.from(theme.options).some(option => option.value === saved)) {
+          theme.value = saved;
+        }
+      } catch {
+        // Storage may be disabled in private browsing.
+      }
+      theme.addEventListener("change", () => {
+        applyTheme();
+        try {
+          localStorage.setItem("smartbeep-theme", theme.value);
+        } catch {
+          // The selection still applies to this page.
+        }
+      });
+      systemTheme.addEventListener("change", applyTheme);
+      applyTheme();
+      new ResizeObserver(draw).observe(canvas);
+      draw();
+      function showResult(r) {
+        if (lastResult?.valid && !r.valid) return;
+        if (lastResult && !r.valid && lastResult.score > r.score + 0.3) return;
+        lastResult = r;
+        $("empty").classList.add("hide");
+        $("decoded").classList.remove("hide");
+        $("clear").classList.remove("hide");
+        $("result").classList.toggle("invalid", !r.valid || !r.startSeen);
+        $("code").textContent = r.code;
+        $("validation").textContent = r.ambiguous
+          ? "Ambiguous reading"
+          : r.valid
+            ? r.startSeen
+              ? "✓ Checksum verified"
+              : "Checksum matches · start missing"
+            : r.checkSeen
+              ? "Checksum mismatch"
+              : "Checksum not detected";
+        const entry = ERRORS[r.code];
+        $("diagnosis").textContent =
+          r.valid && r.startSeen
+            ? (entry?.[0] ?? "Unknown error code")
+            : "Possible " + (entry?.[0] ?? "unknown error");
+        $("advice").textContent =
+          r.valid && r.startSeen
+            ? (entry?.[1] ??
+              "Check the service manual for your specific ThinkPad model.")
+            : r.valid
+              ? "All seven data and checksum tones match, but the start marker was not confidently detected. Repeat the test to confirm."
+              : "The four data symbols were detected, but the message is incomplete or ambiguous. Repeat the test before relying on this result.";
+        $("tones").replaceChildren(
+          ...r.slots.map((s, k) => {
+            let item = document.createElement("div");
+            item.className = "tone " + (k >= 3 && k <= 6 ? "payload" : "");
+            let symbol = document.createElement("strong");
+            symbol.textContent = s.n < 0 ? "?" : k === 0 ? "S" : label(s.n);
+            let freq = document.createElement("span");
+            freq.textContent =
+              s.f === null ? "Not heard" : Math.round(s.f) + " Hz";
+            let role = document.createElement("small");
+            role.textContent =
+              k === 0 ? "Start" : k === 7 ? "Check" : k < 3 ? "Header" : "Code";
+            item.append(symbol, freq, role);
+            return item;
+          }),
+        );
+        $("details").textContent =
+          "Start: " +
+          (r.startSeen ? "detected" : "missing or too weak") +
+          " · expected checksum " +
+          label(r.checksum) +
+          " · received " +
+          (r.received < 0
+            ? "not heard"
+            : label(r.received) + (r.checkSeen ? "" : " (weak)")) +
+          " · " +
+          Math.round(r.period * 1000) +
+          " ms per tone" +
+          (Math.abs((r.scale ?? 1) - 1) > 0.007
+            ? " · pitch correction " + ((r.scale - 1) * 100).toFixed(1) + "%"
+            : "");
+      }
+      async function stop(complete = false) {
+        active = false;
+        busy = true;
+        controls();
+        run++;
+        const mine = context;
+        context = null;
+        try {
+          processor?.disconnect();
+          source?.disconnect();
+          muted?.disconnect();
+        } catch {}
+        processor = null;
+        source = null;
+        muted = null;
+        stream?.getTracks().forEach((t) => t.stop());
+        stream = null;
+        if (mine && mine.state !== "closed")
+          try {
+            await mine.close();
+          } catch {}
+        if (analyzer && !complete) {
+          const r = analyzer.result(true);
+          if (r) showResult(r);
+        }
+        busy = false;
+        status(
+          complete
+            ? lastResult?.startSeen
+              ? "Code detected"
+              : "Probable code detected"
+            : "Stopped",
+        );
+        if (!lastResult && frames.some((f) => f.n >= 0)) {
+          const mark = frames.some((f) => f.n === 16 || f.marker);
+          $("emptyTitle").textContent = "Tones heard, but no complete sequence";
+          $("emptyText").textContent =
+            (mark ? "Start marker seen." : "No confident start marker seen.") +
+            " Save the microphone recording to investigate the missing tones.";
+          $("clear").classList.remove("hide");
+        }
+        controls();
+      }
+      function ingest(x) {
+        if (!active || !analyzer) return;
+        appendCapture(x);
+        analyzer.push(x);
+        frames = analyzer.frames;
+        if (performance.now() - lastUpdate < 125) return;
+        lastUpdate = performance.now();
+        draw();
+        const r = analyzer.result();
+        if (r?.finished) {
+          showResult(r);
+          if (r.valid) stop(true);
+        }
+      }
+      $("listen").onclick = async () => {
+        if (active) {
+          await stop();
+          return;
+        }
+        error("");
+        reset();
+        busy = true;
+        controls();
+        status("Requesting microphone");
+        const token = ++run;
+        try {
+          if (!navigator.mediaDevices?.getUserMedia)
+            throw new Error(
+              "Microphone access requires a secure browser tab. Open this site directly in Safari or Chrome.",
+            );
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: { ideal: 1 },
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+            video: false,
+          });
+          if (token !== run) {
+            stream.getTracks().forEach((t) => t.stop());
+            stream = null;
+            return;
+          }
+          const AC = window.AudioContext || window.webkitAudioContext;
+          context = new AC();
+          await context.resume();
+          if (token !== run) return;
+          analyzer = new Analyzer(context.sampleRate);
+          captureRate = context.sampleRate;
+          source = context.createMediaStreamSource(stream);
+          muted = context.createGain();
+          muted.gain.value = 0;
+          muted.connect(context.destination);
+          if (context.audioWorklet) {
+            try {
+              const workletURL = URL.createObjectURL(
+                new Blob(
+                  [
+                    "class MicCapture extends AudioWorkletProcessor {\n  constructor(){super();this.buf=new Float32Array(2048);this.at=0;}\n  process(inputs){\n    const x=inputs[0]?.[0];if(x)for(let k=0;k<x.length;k++){this.buf[this.at++]=x[k];if(this.at===this.buf.length){this.port.postMessage(this.buf,[this.buf.buffer]);this.buf=new Float32Array(2048);this.at=0;}}\n    return true;\n  }\n}\nregisterProcessor('mic-capture',MicCapture);\n",
+                  ],
+                  { type: "text/javascript" },
+                ),
+              );
+              try {
+                await context.audioWorklet.addModule(workletURL);
+              } finally {
+                URL.revokeObjectURL(workletURL);
+              }
+              processor = new AudioWorkletNode(context, "mic-capture");
+              processor.port.onmessage = (e) => ingest(e.data);
+            } catch {
+              processor = null;
+            }
+          }
+          if (token !== run) return;
+          if (!processor) {
+            processor = context.createScriptProcessor(4096, 1, 1);
+            processor.onaudioprocess = (e) =>
+              ingest(e.inputBuffer.getChannelData(0));
+          }
+          active = true;
+          source.connect(processor);
+          processor.connect(muted);
+          status("Listening", true);
+        } catch (e) {
+          await stop();
+          error(
+            e.name === "NotAllowedError"
+              ? "Microphone permission denied. Allow microphone access in browser settings or use an audio file."
+              : e.message || "Unable to open microphone.",
+          );
+          status("Microphone unavailable");
+        } finally {
+          busy = false;
+          controls();
+        }
+      };
+      $("file").onchange = async (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        error("");
+        reset();
+        busy = true;
+        controls();
+        status("Analysing file");
+        let ac;
+        try {
+          if (file.size > 100 * 1024 * 1024)
+            throw new Error(
+              "Please use a short diagnostic recording under 100 MB.",
+            );
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          const decoded = await ac.decodeAudioData(await file.arrayBuffer());
+          analyzer = new Analyzer(decoded.sampleRate);
+          // Scan in 1.5-second batches; retain the latest valid result and its audio timeline.
+          const len = decoded.length,
+            chunk = Math.round(decoded.sampleRate * 1.5);
+          let validFrames = null;
+          for (let i = 0; i < len; i += chunk) {
+            const n = Math.min(chunk, len - i),
+              data = new Float32Array(n);
+            for (let c = 0; c < decoded.numberOfChannels; c++) {
+              const a = decoded.getChannelData(c);
+              for (let k = 0; k < n; k++)
+                data[k] += a[i + k] / decoded.numberOfChannels;
+            }
+            analyzer.push(data);
+            const r = analyzer.result(i + n >= len);
+            if (r?.finished) {
+              showResult(r);
+              if (r.valid) {
+                validFrames = analyzer.frames.slice();
+                break;
+              }
+            }
+            if (i > 0 && i % (chunk * 8) === 0)
+              await new Promise((r) => setTimeout(r, 0));
+          }
+          frames = validFrames || analyzer.frames;
+          draw();
+          if (lastResult?.valid)
+            status(
+              lastResult.startSeen ? "Code detected" : "Probable code detected",
+            );
+          else if (lastResult) status("Unverified reading");
+          else {
+            status("No code detected");
+            $("emptyTitle").textContent =
+              "No complete SmartBeep sequence found";
+            $("emptyText").textContent =
+              "Try recording closer to the laptop, starting before the first tone. Make sure the full tune is included.";
+            $("clear").classList.remove("hide");
+          }
+        } catch (e) {
+          error(
+            e.message || "Could not decode this audio format. Try WAV or M4A.",
+          );
+          status("File error");
+        } finally {
+          if (ac)
+            try {
+              await ac.close();
+            } catch {}
+          busy = false;
+          controls();
+        }
+      };
+      $("clear").onclick = async () => {
+        if (active) await stop();
+        reset();
+        error("");
+        status("Ready");
+      };
+      $("copy").onclick = async () => {
+        if (!lastResult) return;
+        const r = lastResult;
+        const text =
+          "SmartBeep " +
+          r.code +
+          " · " +
+          (r.valid ? "checksum matches" : "unverified") +
+          " · pitch correction " +
+          ((r.scale ?? 1) - 1) * 100 +
+          "% · start " +
+          (r.startSeen ? "detected" : "missing") +
+          " · " +
+          (ERRORS[r.code]?.[0] ?? "Unknown") +
+          " · " +
+          r.slots
+            .map((s) => (s.f === null ? "not heard" : Math.round(s.f) + " Hz"))
+            .join(", ");
+        try {
+          await navigator.clipboard.writeText(text);
+          $("copy").textContent = "Copied";
+          setTimeout(() => ($("copy").textContent = "Copy result"), 1800);
+        } catch {
+          error("Could not access the clipboard.");
+        }
+      };
+      window.addEventListener("pagehide", () => {
+        if (active || stream) stop();
+        else if (busy) run++;
+      });
+
+      $("saveCapture").onclick = () => {
+        if (!captureSize || !captureRate) return;
+        const b = new ArrayBuffer(44 + captureSize * 2),
+          v = new DataView(b);
+        const tag = (p, s) => {
+          for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i));
+        };
+        tag(0, "RIFF");
+        v.setUint32(4, b.byteLength - 8, true);
+        tag(8, "WAVE");
+        tag(12, "fmt ");
+        v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true);
+        v.setUint32(24, captureRate, true);
+        v.setUint32(28, captureRate * 2, true);
+        v.setUint16(32, 2, true);
+        v.setUint16(34, 16, true);
+        tag(36, "data");
+        v.setUint32(40, captureSize * 2, true);
+        let i = 44;
+        for (const chunk of capture)
+          for (const sample of chunk) {
+            v.setInt16(
+              i,
+              Math.round(Math.max(-1, Math.min(1, sample)) * 32767),
+              true,
+            );
+            i += 2;
+          }
+        const url = URL.createObjectURL(new Blob([b], { type: "audio/wav" })),
+          a = document.createElement("a");
+        a.href = url;
+        a.download = "smartbeep-microphone.wav";
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      };
+    </script>
+  </body>
+</html>
