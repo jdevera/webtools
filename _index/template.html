@@ -8,8 +8,83 @@
 </head>
 <body>
   <h1>webtools</h1>
-  <ul class="tools">
+  <div class="search" hidden>
+    <input type="search" aria-label="Search tools" aria-controls="tools"
+      aria-keyshortcuts="/ Meta+k Control+k" placeholder="Search tools" autocomplete="off">
+    <kbd aria-hidden="true">/</kbd>
+  </div>
+  <p class="result" role="status"></p>
+  <ul class="tools" id="tools">
     <!-- TOOLS -->
   </ul>
+  <script>
+    const search = document.querySelector('.search');
+    const input = search.querySelector('input');
+    const result = document.querySelector('.result');
+    const tools = [...document.querySelectorAll('.tools a')].map(link => ({
+      link,
+      text: [link.pathname, link.querySelector('strong').textContent,
+        link.querySelector('small').textContent].join(' ').toLowerCase()
+    }));
+    let matches = tools;
+    let selected = -1;
+
+    function select(index) {
+      matches[selected]?.link.removeAttribute('aria-current');
+      selected = index;
+      const link = matches[selected]?.link;
+      if (link) {
+        link.setAttribute('aria-current', 'true');
+        result.textContent = link.querySelector('strong').textContent + ' selected';
+      } else {
+        result.textContent = matches.length ? '' : 'No matching tools';
+      }
+      result.classList.toggle('empty', !matches.length);
+    }
+
+    function filter() {
+      const terms = input.value.toLowerCase().trim().split(/\s+/);
+      select(-1);
+      matches = tools.filter(({link, text}) => {
+        link.parentElement.hidden = !terms.every(term => text.includes(term));
+        return !link.parentElement.hidden;
+      });
+      select(document.activeElement === input && matches.length ? 0 : -1);
+    }
+
+    input.addEventListener('input', filter);
+    input.addEventListener('focus', filter);
+    input.addEventListener('blur', () => select(-1));
+    input.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        input.value = '';
+        input.blur();
+        filter();
+      } else if (matches.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        select((selected + step + matches.length) % matches.length);
+        matches[selected].link.scrollIntoView({block: 'nearest'});
+      } else if (event.key === 'Enter' && selected >= 0) {
+        event.preventDefault();
+        matches[selected].link.click();
+      }
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.isComposing || event.altKey || event.shiftKey) return;
+      const shortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+      const slash = event.key === '/' && !event.metaKey && !event.ctrlKey && event.target !== input;
+      if (!shortcut && !slash) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+      input.scrollIntoView({block: 'nearest'});
+    });
+    search.hidden = false;
+    filter();
+  </script>
 </body>
 </html>
