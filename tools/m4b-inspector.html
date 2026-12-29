@@ -72,11 +72,19 @@
       flex-wrap: wrap;
       transition: border-color 120ms, background-color 120ms;
     }
-    .dropzone.dragging {
-      border-color: var(--accent);
-      background: rgba(167,139,250,0.12);
+    body.dragging::after {
+      content: "Drop to open audiobook";
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      background: rgba(16,19,34,0.85);
+      border: 3px dashed var(--accent);
+      font-size: 20px;
+      font-weight: 700;
+      pointer-events: none;
     }
-    .dropzone.dragging * { pointer-events: none; }
     .dropzone .hint { color: var(--muted); font-size: 13px; }
 
     /* before a file is loaded, the dropzone is the main event — make it big */
@@ -277,10 +285,10 @@
   </header>
 
   <main>
-    <div class="group dropzone" id="dropzone">
+    <div class="group dropzone">
       <button class="primary" id="btnPick">Choose file</button>
       <input type="file" id="fileInput" accept=".m4b,.m4a,.mp4,.aax,audio/mp4,audio/x-m4a,audio/x-m4b" hidden />
-      <span class="hint">&hellip;or drop an .m4b file anywhere in this box. Only the metadata is read (a few KB&ndash;MB of a multi-GB file).</span>
+      <span class="hint">&hellip;or drop an .m4b file anywhere on this page. Only the metadata is read (a few KB&ndash;MB of a multi-GB file).</span>
       <span class="status" id="status"></span>
     </div>
 
@@ -850,7 +858,7 @@
     // ---------- UI ----------
 
     const $ = id => document.getElementById(id);
-    const dropzone = $("dropzone"), fileInput = $("fileInput"), statusEl = $("status"), errorBox = $("errorBox");
+    const fileInput = $("fileInput"), statusEl = $("status"), errorBox = $("errorBox");
     const coverImg = $("coverImg"), coverPlaceholder = $("coverPlaceholder");
     const player = $("player"), playerNote = $("playerNote"), chapWrap = $("chapWrap");
     const btnPrevChap = $("btnPrevChap"), btnNextChap = $("btnNextChap"), nowPlaying = $("nowPlaying");
@@ -1124,27 +1132,27 @@
     });
 
     let dragCounter = 0;
-    dropzone.addEventListener("dragenter", e => {
+    window.addEventListener("dragenter", e => {
+      if (!e.dataTransfer.types.includes("Files")) return;
       e.preventDefault();
       dragCounter++;
-      dropzone.classList.add("dragging");
+      document.body.classList.add("dragging");
     });
-    dropzone.addEventListener("dragover", e => e.preventDefault());
-    dropzone.addEventListener("dragleave", () => {
+    window.addEventListener("dragover", e => {
+      if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+    });
+    window.addEventListener("dragleave", () => {
       dragCounter = Math.max(0, dragCounter - 1);
-      if (dragCounter === 0) dropzone.classList.remove("dragging");
+      if (dragCounter === 0) document.body.classList.remove("dragging");
     });
-    dropzone.addEventListener("drop", e => {
-      e.preventDefault();
+    window.addEventListener("drop", e => {
       dragCounter = 0;
-      dropzone.classList.remove("dragging");
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) loadFile(file);
+      document.body.classList.remove("dragging");
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      e.preventDefault();
+      loadFile(file);
     });
-
-    // avoid the browser navigating away when a file is dropped outside the dropzone
-    window.addEventListener("dragover", e => e.preventDefault());
-    window.addEventListener("drop", e => e.preventDefault());
   </script>
 </body>
 </html>
