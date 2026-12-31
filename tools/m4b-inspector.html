@@ -148,13 +148,19 @@
     }
 
     .coverRow { display: flex; gap: 14px; align-items: flex-start; }
+    .coverRow > div { min-width: 0; overflow-wrap: anywhere; }
+    .coverRow .artwork { flex: none; width: min(160px, 45%); }
+    .artwork button { width: 100%; }
+    #artworkCount { margin-top: 6px; color: var(--accent); padding: 6px; }
+    .preview { padding: 0; background: transparent; cursor: zoom-in; }
+    .preview:hover { border-color: var(--accent); }
+    .preview img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+    .thumbnail { width: 56px; height: 56px; margin-right: 10px; vertical-align: middle; }
     .cover {
-      width: 160px;
-      height: 160px;
-      flex: none;
+      width: 100%;
+      aspect-ratio: 1;
       border-radius: 10px;
       border: 1px solid var(--border);
-      object-fit: cover;
       background: rgba(255,255,255,0.04);
     }
     .coverPlaceholder {
@@ -208,17 +214,18 @@
 
     #chapterSource { font-size: 13px; font-weight: 700; }
     #chapterSource.overlay { color: var(--accent); }
-    #chapterTools {
-      width: 94vw;
-      height: 92dvh;
+    dialog {
       padding: 18px;
       border: 1px solid var(--border);
       border-radius: 14px;
       background: var(--panel);
       color: var(--text);
     }
-    #chapterTools[open] { display: flex; flex-direction: column; gap: 12px; }
-    #chapterTools::backdrop { background: rgba(0,0,0,0.65); }
+    #chapterTools { width: 94vw; height: 92dvh; }
+    dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+    dialog::backdrop { background: rgba(0,0,0,0.65); }
+    #artworkViewer { max-width: 94vw; max-height: 92dvh; }
+    #artworkViewer img { align-self: center; max-width: 100%; max-height: calc(92dvh - 94px); object-fit: contain; }
     #chapterTools h2 { margin: 0; font-size: 17px; }
     .chapnav button { display: inline-flex; align-items: center; gap: 7px; }
     .chapnav svg {
@@ -230,15 +237,15 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    #closeChapters {
+    .closeDialog {
       margin-left: auto;
       padding: 9px;
       border-color: transparent;
       background: transparent;
       color: var(--muted);
     }
-    #closeChapters:hover { background: rgba(255,255,255,0.08); color: var(--text); }
-    #closeChapters svg { width: 22px; height: 22px; }
+    .closeDialog:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+    .closeDialog svg { width: 22px; height: 22px; }
     #chapterTools .status { overflow-wrap: anywhere; }
     #chapterEditor {
       flex: 1;
@@ -345,8 +352,13 @@
     <div class="layout">
       <div class="panel" id="metaPanel">
         <div class="coverRow">
-          <img class="cover" id="coverImg" alt="Cover art" hidden />
-          <div class="cover coverPlaceholder" id="coverPlaceholder">no cover art</div>
+          <div class="artwork">
+            <button class="cover preview" id="coverPreview" aria-label="View cover art" aria-haspopup="dialog" hidden>
+              <img id="coverImg" alt="" />
+            </button>
+            <div class="cover coverPlaceholder" id="coverPlaceholder">no cover art</div>
+            <button id="artworkCount" aria-haspopup="dialog" hidden></button>
+          </div>
           <div>
             <p class="bookTitle" id="bookTitle"></p>
             <p class="bookAuthor" id="bookAuthor"></p>
@@ -375,7 +387,7 @@
         <dialog id="chapterTools" aria-labelledby="chapterHeading">
           <div class="chapnav">
             <h2 id="chapterHeading">Edit chapters</h2>
-            <button id="closeChapters" aria-label="Close chapter editor" title="Close (Esc)">
+            <button class="closeDialog" id="closeChapters" aria-label="Close chapter editor" title="Close (Esc)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             </button>
           </div>
@@ -431,6 +443,17 @@
         </div>
       </div>
     </details>
+    <dialog id="artworkViewer" aria-label="Artwork viewer">
+      <div class="chapnav">
+        <button id="prevArtwork" aria-label="Previous artwork">←</button>
+        <span id="artworkPosition" role="status"></span>
+        <button id="nextArtwork" aria-label="Next artwork">→</button>
+        <button class="closeDialog" id="closeArtwork" aria-label="Close artwork viewer" title="Close (Esc)" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <img id="artworkImage" alt="Embedded artwork" />
+    </dialog>
   </main>
 
   <script>
@@ -956,7 +979,10 @@
     const player = $("player"), playerNote = $("playerNote"), chapWrap = $("chapWrap");
     const btnPrevChap = $("btnPrevChap"), btnNextChap = $("btnNextChap"), nowPlaying = $("nowPlaying");
 
-    let mediaUrl = null, coverUrl = null;
+    let mediaUrl = null;
+    const artworkViewer = $("artworkViewer"), artworkImage = $("artworkImage");
+    const artworkCount = $("artworkCount"), coverPreview = $("coverPreview");
+    let artwork = [], artworkIndex = 0;
     const chapterTools = $("chapterTools"), editor = $("chapterEditor"), chapterMessage = $("chapterMessage");
     let book, chapterFilename, appliedText, chapterImport;
     let chapterRows = [], chapterStarts = [], chapterTitles = [], currentChapter = -1;
@@ -992,6 +1018,25 @@
 
     const STIK_NAMES = { 0: "Movie (old)", 1: "Music", 2: "Audiobook", 5: "Whacked bookmark", 6: "Music video", 9: "Movie", 10: "TV show", 11: "Booklet", 14: "Ringtone", 21: "Podcast", 23: "iTunes U" };
 
+    function showArtwork(index) {
+      artworkIndex = (index + artwork.length) % artwork.length;
+      artworkImage.src = artwork[artworkIndex];
+      $("artworkPosition").textContent = `Artwork ${artworkIndex + 1} of ${artwork.length}`;
+      if (!artworkViewer.open) artworkViewer.showModal();
+    }
+
+    coverPreview.onclick = artworkCount.onclick = () => showArtwork(0);
+    $("closeArtwork").onclick = () => artworkViewer.close();
+    $("prevArtwork").onclick = () => showArtwork(artworkIndex - 1);
+    $("nextArtwork").onclick = () => showArtwork(artworkIndex + 1);
+    artworkViewer.onkeydown = event => {
+      if (artwork.length < 2) return;
+      if (event.key === "ArrowLeft") showArtwork(artworkIndex - 1);
+      else if (event.key === "ArrowRight") showArtwork(artworkIndex + 1);
+      else return;
+      event.preventDefault();
+    };
+
     function render(r, file) {
       isDrm = !!(r.audio && r.audio.format === "aavd");
       const tagValue = key => {
@@ -1000,18 +1045,17 @@
       };
 
       // cover
-      const coverTag = r.tags.find(t => t.kind === "image" && t.bytes);
-      if (coverUrl) { URL.revokeObjectURL(coverUrl); coverUrl = null; }
-      if (coverTag) {
-        coverUrl = URL.createObjectURL(new Blob([coverTag.bytes], { type: coverTag.mime || "image/jpeg" }));
-        coverImg.src = coverUrl;
-        coverImg.hidden = false;
-        coverPlaceholder.style.display = "none";
-      } else {
-        coverImg.hidden = true;
-        coverImg.removeAttribute("src");
-        coverPlaceholder.style.display = "flex";
-      }
+      if (artworkViewer.open) artworkViewer.close();
+      artworkImage.removeAttribute("src");
+      for (const url of artwork) URL.revokeObjectURL(url);
+      artwork = r.tags.filter(t => t.kind === "image" && t.bytes).map(t =>
+        URL.createObjectURL(new Blob([t.bytes], { type: t.mime || "image/jpeg" })));
+      coverPreview.hidden = !artwork.length;
+      coverPlaceholder.style.display = artwork.length ? "none" : "flex";
+      if (artwork.length) coverImg.src = artwork[0];
+      else coverImg.removeAttribute("src");
+      artworkCount.hidden = $("prevArtwork").hidden = $("nextArtwork").hidden = artwork.length < 2;
+      artworkCount.textContent = `${artwork.length} images · View all`;
 
       $("bookTitle").textContent = tagValue("©nam") || file.name;
       $("bookAuthor").textContent = tagValue("©ART") || "";
@@ -1060,12 +1104,26 @@
       const rh = el("tr");
       for (const h of ["Tag", "Type", "Value"]) rh.appendChild(el("th", null, h));
       rawTags.appendChild(rh);
+      let imageIndex = 0;
       if (r.tags.length) {
         for (const t of r.tags) {
           const tr = el("tr");
           tr.appendChild(el("td", "k", t.key));
           tr.appendChild(el("td", "t", t.typeLabel));
-          tr.appendChild(el("td", "v", t.display));
+          const value = el("td", "v", t.display);
+          if (t.kind === "image" && t.bytes) {
+            const index = imageIndex++;
+            const preview = el("button", "preview thumbnail");
+            preview.setAttribute("aria-label", `View artwork ${index + 1} of ${artwork.length}`);
+            preview.setAttribute("aria-haspopup", "dialog");
+            preview.onclick = () => showArtwork(index);
+            const image = el("img");
+            image.alt = "";
+            image.src = artwork[index];
+            preview.appendChild(image);
+            value.prepend(preview);
+          }
+          tr.appendChild(value);
           rawTags.appendChild(tr);
         }
       } else {
